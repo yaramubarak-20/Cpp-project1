@@ -1,0 +1,291 @@
+
+#include <iostream>
+#include <string>
+#include <cctype>
+#include <iomanip>
+using namespace std;
+//////////////////
+int vipCount = 0;
+double totalRevenue = 0.0;
+//////////////////
+
+bool isLeap(int y) {
+	return (y % 4 == 0 && y % 100 != 0) || (y % 400 == 0);
+}
+
+int daysInMonth(int y, int m)  {
+	if (m == 2) {
+		if (isLeap(y))
+			return 29;
+		else
+			return 28;
+	}
+	if (m == 4 || m == 6 || m == 9 || m == 11)
+		return 30;
+	return 31;
+}
+
+
+
+bool isValidDate(int y, int m, int d) {
+	if (m < 1 || m > 12) return false;
+	if (d < 1 || d > daysInMonth(y, m)) return false;
+	return true;
+}
+/////////
+
+class Booking {
+private:
+	string code;
+	string guestName;
+	int year, checkInM, checkInD, checkOutM, checkOutD;
+	double baseRate;
+	bool isVIP;
+
+
+
+public:
+	Booking (string c, string g, int y, int m1, int d1, int m2, int d2, double rate, bool vip)
+		: code(c), guestName(g), year(y),
+		  checkInM(m1), checkInD(d1), checkOutM(m2), checkOutD(d2),
+		  baseRate(rate), isVIP(vip)
+
+	{
+
+		if (vip) vipCount++;
+	}
+
+	void normalizeGuestName() {
+		while(guestName.size()>0 && guestName[0]==' ')
+			guestName.erase(guestName.begin());
+
+		while(guestName.size()>0 && guestName[guestName.size() - 1 ] == ' ')
+			guestName.erase(guestName.size()-1,1);
+
+		for(int i=0; i<guestName.size(); i++)
+			guestName[i]= tolower(guestName[i]);
+
+		bool start = true;
+		for(int i=0; i< guestName.size(); i++) {
+			if(guestName[i]!=' ' && start== true) {
+				guestName[i]= toupper(guestName[i]);
+				start = false ;
+			}
+			if(guestName[i]==' ')
+				start= true;
+
+		}
+		string cleaned ="";
+		bool lastSpace = false;
+		for(int i = 0; i <guestName.size(); i++) {
+			if(guestName[i]==' ') {
+				if(lastSpace== false) {
+					cleaned+=' ';
+					lastSpace = true ;
+				}
+			}
+			else {
+				cleaned +=guestName[i];
+				lastSpace= false ;
+			}
+		}
+		guestName = cleaned ;
+
+	}
+
+
+	bool ensureDateOrder() {
+		if (checkOutM > checkInM) return true;
+		if(checkOutM == checkInM && checkOutD > checkInD) return true;
+
+		checkOutM = checkInM;
+		checkOutD = checkInD + 1 ;
+
+		if (checkOutD >  daysInMonth(year, checkInM)) {
+			checkOutD = 1;
+			checkOutM++;
+		}
+
+		return false ;
+
+	}
+
+
+
+	int nights() {
+		int days = 0;
+		int m = checkInM;
+		int d = checkInD;
+
+		while (m < checkOutM || (m == checkOutM && d < checkOutD)) {
+			d++;
+			if (d >  daysInMonth(year, m)) {
+				d = 1;
+				m++;
+			}
+			days++;
+		}
+
+		return days;
+	}
+
+
+	double seasonMultiplier() const {
+		if (checkInM == 11 || checkInM == 12 || checkInM == 1 || checkInM == 2)
+			return 0.9;
+		if (checkInM == 3 || checkInM == 4 || checkInM == 5 ||
+		        checkInM == 9 || checkInM == 10)
+			return 1.0;
+		return 1.2;
+	}
+
+	double applyPromo(string promo) {
+		double sub = nights() * baseRate * seasonMultiplier();
+		if (promo == "WELCOME10") return sub * 0.10;
+		if (promo == "WEEKLY50" && nights() >= 7) return 50.0;
+		return 0.0;
+	}
+
+	double cityTax(double subtotal)  {
+		return subtotal * 0.05;
+	}
+
+	double totalCost(string promo) {
+		double subtotal = nights() * baseRate * seasonMultiplier();
+		double discount = applyPromo(promo);
+		double afterPromo = subtotal - discount;
+		double tax = cityTax(afterPromo);
+		double total = afterPromo + tax;
+		totalRevenue += total;
+		return total;
+	}
+
+	void printInvoice(string promo) {
+		int n = nights();
+		double mult = seasonMultiplier();
+		double subtotal = n * baseRate * mult;
+		double discount = applyPromo(promo);
+		double afterPromo = subtotal - discount;
+		double tax = cityTax(afterPromo);
+		double finalTotal = afterPromo + tax;
+
+		cout << "----- Invoice -----\n";
+		cout << "Code: " << code << "\n";
+
+		cout << "Guest: " << guestName;
+		if (isVIP) cout << " (VIP)";
+		cout << "\n";
+
+		cout << "Dates: "
+		     << year << "-" << setw(2) << setfill('0') << checkInM
+		     << "-" << setw(2) << checkInD << " to "
+		     << year << "-" << setw(2) << checkOutM
+		     << "-" << setw(2) << checkOutD << "\n";
+
+		cout << "Nights: " << n << "\n";
+		cout << fixed<< setprecision(1);
+		cout<< "Season multiplier :"<< mult<<"\n";
+
+		cout << fixed<< setprecision(1);
+		cout << "Room subtotal: "
+		     << (int)baseRate << " * "
+		     << n << " * "
+		     << mult << " = ";
+		cout << fixed << setprecision(2) << subtotal  << "\n";
+		if (promo != "-") cout << "Promo (" << promo << "): -" << discount << "\n";
+
+		cout << "City tax (5%): " << tax << "\n";
+		cout << "TOTAL: " << finalTotal << " SR\n";
+		cout << "-------------------\n";
+	}
+
+
+
+};
+//////////////////////////////////////////
+
+bool validCode(string code) {
+	if (code.length() != 6)
+		return false;
+
+	if (!isupper(code[0]) || !isupper(code[1]))
+		return false;
+
+	for (int i = 2; i < 6; i++) {
+		if (code[i] < '1' || code[i] > '9')
+			return false;
+	}
+
+	return true;
+}
+
+/////////////////////////////////////////////
+
+int main() {
+	while (true) {
+		char ans;
+		cout << "Register a new booking? (Y/N): ";
+		cin >> ans;
+		if (toupper(ans) == 'N') break;
+
+		string code;
+		do {
+			cout << "Enter booking code (e.g., AB1234): ";
+			cin >> code;
+		} while (!validCode(code));
+
+
+		string guestName;
+		cout << "Enter guest name: ";
+		cin >> ws;
+		getline(cin, guestName);
+
+
+		int y,m1,d1,m2,d2;
+		cout << "Enter check-in (Y M D): ";
+		cin >> y >> m1 >> d1;
+
+		while (!isValidDate(y, m1, d1)) {
+			cout << "Invalid date! Enter check-in again: ";
+			cin >> y >> m1 >> d1;
+		}
+
+		cout << "Enter check-out (Y M D): ";
+		cin >> y >> m2 >> d2;
+		while (!isValidDate(y, m2, d2)) {
+			cout << "Invalid date! Enter check-out again: ";
+			cin >> y >> m2 >> d2;
+		}
+
+		double rate;
+		cout << "Enter base nightly rate (SR): ";
+		cin >> rate;
+
+		char v;
+		cout << "Is VIP? (Y/N): ";
+		cin >> v;
+		bool vip = (toupper(v) == 'Y');
+
+
+		string promo;
+		cout << "Enter promo code (or - for none): ";
+		cin >> promo;
+
+		Booking b(code, guestName, y, m1, d1, m2, d2, rate, vip);
+
+		b.normalizeGuestName();
+		if (!b.ensureDateOrder())
+			cout << "[Notice] Check-out was adjusted to the day after check-in.\n";
+
+
+		b.totalCost(promo);
+		b.printInvoice(promo);
+
+	}
+
+	cout << "\nVIP bookings: " << vipCount << "\n";
+	cout << fixed << setprecision(2);
+	cout << "Total revenue: " << totalRevenue << " SR\n";
+
+	return 0;
+}
